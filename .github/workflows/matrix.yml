@@ -1,0 +1,60 @@
+name: matrix
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cell:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {verdict: PASS, fixture: p1_pass, fail_on: never, want: 0}
+          - {verdict: PASS, fixture: p1_pass, fail_on: block, want: 0}
+          - {verdict: PASS, fixture: p1_pass, fail_on: fail, want: 0}
+          - {verdict: PASS, fixture: p1_pass, fail_on: review, want: 0}
+          - {verdict: REVIEW, fixture: p10_judge_calibration, fail_on: never, want: 0}
+          - {verdict: REVIEW, fixture: p10_judge_calibration, fail_on: block, want: 0}
+          - {verdict: REVIEW, fixture: p10_judge_calibration, fail_on: fail, want: 0}
+          - {verdict: REVIEW, fixture: p10_judge_calibration, fail_on: review, want: 4}
+          - {verdict: FAIL, fixture: p3_false_green, fail_on: never, want: 0}
+          - {verdict: FAIL, fixture: p3_false_green, fail_on: block, want: 0}
+          - {verdict: FAIL, fixture: p3_false_green, fail_on: fail, want: 1}
+          - {verdict: FAIL, fixture: p3_false_green, fail_on: review, want: 1}
+          - {verdict: BLOCK, fixture: p2_regression, fail_on: never, want: 0}
+          - {verdict: BLOCK, fixture: p2_regression, fail_on: block, want: 2}
+          - {verdict: BLOCK, fixture: p2_regression, fail_on: fail, want: 2}
+          - {verdict: BLOCK, fixture: p2_regression, fail_on: review, want: 2}
+          - {verdict: INCOMPLETE, fixture: p5_missing_evidence, fail_on: never, want: 0}
+          - {verdict: INCOMPLETE, fixture: p5_missing_evidence, fail_on: block, want: 3}
+          - {verdict: INCOMPLETE, fixture: p5_missing_evidence, fail_on: fail, want: 3}
+          - {verdict: INCOMPLETE, fixture: p5_missing_evidence, fail_on: review, want: 3}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: fixtures from the action repo, pinned to v2
+        uses: actions/checkout@v4
+        with:
+          repository: aidless/eval-verdict-rules
+          ref: v2.1.0
+          path: .evr
+
+      - name: judge
+        id: j
+        continue-on-error: true
+        uses: aidless/eval-verdict-rules/action@v2.1.0
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/${{ matrix.fixture }}
+          fail-on: ${{ matrix.fail_on }}
+
+      - name: assert the cell
+        run: |
+          set -euo pipefail
+          echo "verdict=${{ matrix.verdict }} fail_on=${{ matrix.fail_on }} " \
+               "-> ${{ steps.j.outputs.verdict }} exit=${{ steps.j.outputs.exit-code }} " \
+               "want=${{ matrix.want }}"
+          test "${{ steps.j.outputs.verdict }}" = "${{ matrix.verdict }}"
+          test "${{ steps.j.outputs.exit-code }}" = "${{ matrix.want }}"
