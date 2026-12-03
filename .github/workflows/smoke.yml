@@ -68,6 +68,21 @@ jobs:
           test "${{ steps.incomplete.outputs.verdict }}" = "INCOMPLETE"
           test "${{ steps.incomplete.outputs.exit-code }}" = "3"
 
+      # The tag contract: v1 was published with `fail-on: review` as a no-op.
+      # A frozen tag means that stays true even though main now blocks with exit 4.
+      - name: v1 is frozen -- fail-on=review still exits 0 on REVIEW
+        id: v1_frozen
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
+          fail-on: review
+
+      - name: assert v1 still behaves as published
+        run: |
+          set -euo pipefail
+          echo "v1 exit-code=${{ steps.v1_frozen.outputs.exit-code }}"
+          test "${{ steps.v1_frozen.outputs.exit-code }}" = "0"
+
       - name: REVIEW must pass under fail-on=fail but fail under fail-on=review
         id: review_ok
         uses: aidless/eval-verdict-rules/action@v1
