@@ -18,12 +18,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: aidless/eval-verdict-rules
-          ref: v1
+          ref: v2
           path: .evr
 
       - name: PASS must exit 0
         id: pass
-        uses: aidless/eval-verdict-rules/action@v1
+        uses: aidless/eval-verdict-rules/action@v2
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p1_pass
           fail-on: fail
@@ -39,7 +39,7 @@ jobs:
       - name: BLOCK must exit 2
         id: block
         continue-on-error: true
-        uses: aidless/eval-verdict-rules/action@v1
+        uses: aidless/eval-verdict-rules/action@v2
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p2_regression
           fail-on: fail
@@ -55,7 +55,7 @@ jobs:
       - name: INCOMPLETE must exit 3, not 1
         id: incomplete
         continue-on-error: true
-        uses: aidless/eval-verdict-rules/action@v1
+        uses: aidless/eval-verdict-rules/action@v2
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p5_missing_evidence
           fail-on: fail
@@ -76,6 +76,7 @@ jobs:
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
           fail-on: review
+        continue-on-error: true
 
       - name: assert v1 still behaves as published
         run: |
@@ -85,15 +86,15 @@ jobs:
 
       - name: REVIEW must pass under fail-on=fail but fail under fail-on=review
         id: review_ok
-        uses: aidless/eval-verdict-rules/action@v1
+        uses: aidless/eval-verdict-rules/action@v2
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
           fail-on: fail
 
-      - name: REVIEW under fail-on=review must exit 1
+      - name: REVIEW under fail-on=review must exit 4 (v2)
         id: review_strict
         continue-on-error: true
-        uses: aidless/eval-verdict-rules/action@v1
+        uses: aidless/eval-verdict-rules/action@v2
         with:
           run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
           fail-on: review
@@ -103,4 +104,4 @@ jobs:
           set -euo pipefail
           test "${{ steps.review_ok.outputs.verdict }}" = "REVIEW"
           test "${{ steps.review_ok.outputs.exit-code }}" = "0"
-          test "${{ steps.review_strict.outputs.exit-code }}" = "1"
+          test "${{ steps.review_strict.outputs.exit-code }}" = "4"
