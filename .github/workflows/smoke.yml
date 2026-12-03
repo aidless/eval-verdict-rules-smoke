@@ -1,0 +1,91 @@
+name: consume
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cross-repo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The run directories live in the action's own repo. Checking them out at
+      # the SAME tag the action is consumed at is the point: if v1 ever moves,
+      # this job sees it.
+      - name: fixtures from the action repo, pinned to v1
+        uses: actions/checkout@v4
+        with:
+          repository: aidless/eval-verdict-rules
+          ref: v1
+          path: .evr
+
+      - name: PASS must exit 0
+        id: pass
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p1_pass
+          fail-on: fail
+          strict: "true"
+
+      - name: assert PASS
+        run: |
+          set -euo pipefail
+          echo "verdict=${{ steps.pass.outputs.verdict }} rule=${{ steps.pass.outputs.rule }}"
+          test "${{ steps.pass.outputs.verdict }}" = "PASS"
+          test "${{ steps.pass.outputs.exit-code }}" = "0"
+
+      - name: BLOCK must exit 2
+        id: block
+        continue-on-error: true
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p2_regression
+          fail-on: fail
+          strict: "true"
+
+      - name: assert BLOCK
+        run: |
+          set -euo pipefail
+          echo "verdict=${{ steps.block.outputs.verdict }} rule=${{ steps.block.outputs.rule }}"
+          test "${{ steps.block.outputs.verdict }}" = "BLOCK"
+          test "${{ steps.block.outputs.exit-code }}" = "2"
+
+      - name: INCOMPLETE must exit 3, not 1
+        id: incomplete
+        continue-on-error: true
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p5_missing_evidence
+          fail-on: fail
+          strict: "true"
+
+      - name: assert INCOMPLETE
+        run: |
+          set -euo pipefail
+          echo "verdict=${{ steps.incomplete.outputs.verdict }}"
+          test "${{ steps.incomplete.outputs.verdict }}" = "INCOMPLETE"
+          test "${{ steps.incomplete.outputs.exit-code }}" = "3"
+
+      - name: REVIEW must pass under fail-on=fail but fail under fail-on=review
+        id: review_ok
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
+          fail-on: fail
+
+      - name: REVIEW under fail-on=review must exit 1
+        id: review_strict
+        continue-on-error: true
+        uses: aidless/eval-verdict-rules/action@v1
+        with:
+          run-dir: .evr/fixtures/eval-gate-demo/p10_judge_calibration
+          fail-on: review
+
+      - name: assert REVIEW behaves differently under the two thresholds
+        run: |
+          set -euo pipefail
+          test "${{ steps.review_ok.outputs.verdict }}" = "REVIEW"
+          test "${{ steps.review_ok.outputs.exit-code }}" = "0"
+          test "${{ steps.review_strict.outputs.exit-code }}" = "1"
